@@ -1,5 +1,8 @@
 ## Registro de desarrollo — 16/11/2026
 
+user: detective@libga-pd.com
+pass: libga123
+
 ### Finalización de la Fase 1: Frontend funcional con datos simulados
 
 Durante esta jornada se ha completado la primera fase del desarrollo de **LIBGA P.D.**, centrada en construir la interfaz de usuario y desarrollar la funcionalidad principal de la aplicación utilizando datos mock (datos simulados), sin conexión todavía con el backend.

@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import FolderLayout from "./components/FolderLayout";
+import ApiConnectionTest from "./components/ApiConnectionTest";
 import Home from "./pages/Home";
 import Library from "./pages/Library";
 import PlaceholderPage from "./pages/PlaceholderPage";
@@ -25,7 +26,7 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/home" replace />} />
-
+      <Route path="/api-test" element={<ApiConnectionTest />} />
       <Route element={<FolderLayout />}>
         <Route path="/home" element={<Home />} />
         <Route
