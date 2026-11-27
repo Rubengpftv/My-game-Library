@@ -4,9 +4,10 @@ import type { Game } from "../data/games";
 interface GameCardProps {
   game: Game;
   onEdit: (game: Game) => void;
+  onDelete: (game: Game) => void;
 }
 
-function GameCard({ game, onEdit }: GameCardProps) {
+function GameCard({ game, onEdit, onDelete }: GameCardProps) {
   return (
     <div className="game-card-container">
       <Link to={`/library/${game._id}`} className="game-card-link">
@@ -50,13 +51,23 @@ function GameCard({ game, onEdit }: GameCardProps) {
         </article>
       </Link>
 
-      <button
-        type="button"
-        className="game-card-edit-button"
-        onClick={() => onEdit(game)}
-      >
-        EDITAR
-      </button>
+      <div className="game-card-actions">
+        <button
+          type="button"
+          className="game-card-edit-button"
+          onClick={() => onEdit(game)}
+        >
+          EDITAR
+        </button>
+
+        <button
+          type="button"
+          className="game-card-delete-button"
+          onClick={() => onDelete(game)}
+        >
+          ELIMINAR
+        </button>
+      </div>
     </div>
   );
 }

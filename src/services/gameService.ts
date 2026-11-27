@@ -38,3 +38,9 @@ export async function updateGameRequest(
     body: JSON.stringify(data),
   });
 }
+
+export async function deleteGameRequest(id: string): Promise<void> {
+  await apiFetch<unknown>(`/purchased_games/${id}`, {
+    method: "DELETE",
+  });
+}

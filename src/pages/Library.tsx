@@ -5,6 +5,7 @@ import {
   getGamesRequest,
   createGameRequest,
   updateGameRequest,
+  deleteGameRequest,
 } from "../services/gameService";
 import type { GameData } from "../services/gameService";
 import type { Game } from "../data/games";
@@ -52,6 +53,30 @@ function Library() {
     await loadGames();
 
     setSelectedGame(null);
+  }
+
+  async function handleDeleteGame(game: Game) {
+    const confirmed = window.confirm(
+      `¿Estás seguro de que quieres eliminar "${game.title}"? Esta acción no se puede deshacer.`,
+    );
+
+    if (!confirmed) return;
+
+    try {
+      await deleteGameRequest(game._id);
+      await loadGames();
+
+      if (selectedGame?._id === game._id) {
+        setSelectedGame(null);
+        setShowForm(false);
+      }
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "No se pudo eliminar el videojuego.",
+      );
+    }
   }
 
   const completedGames = games.filter((game) => game.completed).length;
@@ -128,6 +153,7 @@ function Library() {
                 setShowForm(false);
                 setSelectedGame(game);
               }}
+              onDelete={handleDeleteGame}
             />
           ))
         ) : (
