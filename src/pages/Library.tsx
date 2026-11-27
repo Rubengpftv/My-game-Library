@@ -1,18 +1,30 @@
 import { useEffect, useState } from "react";
 import GameCard from "../components/GameCard";
-import { getGamesRequest } from "../services/gameService";
+import GameForm from "../components/GameForm";
+import {
+  getGamesRequest,
+  createGameRequest,
+  updateGameRequest,
+} from "../services/gameService";
+import type { GameData } from "../services/gameService";
 import type { Game } from "../data/games";
 
 function Library() {
   const [games, setGames] = useState<Game[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [selectedGame, setSelectedGame] = useState<Game | null>(null);
+
+  async function loadGames() {
+    const response = await getGamesRequest();
+    setGames(response);
+  }
 
   useEffect(() => {
-    async function loadGames() {
+    async function loadData() {
       try {
-        const response = await getGamesRequest();
-        setGames(response);
+        await loadGames();
       } catch (error) {
         setError(
           error instanceof Error
@@ -24,8 +36,23 @@ function Library() {
       }
     }
 
-    loadGames();
+    loadData();
   }, []);
+
+  async function handleCreateGame(data: GameData) {
+    await createGameRequest(data);
+    await loadGames();
+    setShowForm(false);
+  }
+
+  async function handleUpdateGame(data: GameData) {
+    if (!selectedGame) return;
+
+    await updateGameRequest(selectedGame._id, data);
+    await loadGames();
+
+    setSelectedGame(null);
+  }
 
   const completedGames = games.filter((game) => game.completed).length;
 
@@ -43,41 +70,73 @@ function Library() {
         <span>G.A. / ARCHIVO PERSONAL</span>
         <span>SECCIÓN 02 - CATÁLOGO DE EVIDENCIAS</span>
       </div>
-
       <section className="library-heading">
-        <h2>LIBRARY</h2>
-        <div>
+        <div className="library-heading-info">
+          <h2>LIBRARY</h2>
           <p>Todo juego deja una huella.</p>
           <small>Colecciona historias. Conserva el registro.</small>
         </div>
+        <button
+          className="comment-create-button"
+          onClick={() => {
+            setSelectedGame(null);
+            setShowForm(true);
+          }}
+        >
+          + NUEVO VIDEOJUEGO
+        </button>{" "}
       </section>
-
       <div className="library-summary">
         <span>{games.length} EXPEDIENTES</span>
         <span>{games.length - completedGames} EN CURSO</span>
         <span>{completedGames} COMPLETADOS</span>
       </div>
-
+      {(showForm || selectedGame) && (
+        <div className="game-form-container">
+          <GameForm
+            game={selectedGame ?? undefined}
+            onSubmit={selectedGame ? handleUpdateGame : handleCreateGame}
+            onCancel={() => {
+              setShowForm(false);
+              setSelectedGame(null);
+            }}
+          />
+        </div>
+      )}{" "}
       <div className="library-filters">
         <input
           type="text"
           placeholder="BUSCAR TÍTULO O EXPEDIENTE..."
           disabled
         />
+
         <select disabled defaultValue="all">
           <option value="all">ESTADO: TODOS</option>
         </select>
+
         <select disabled defaultValue="all">
           <option value="all">PLATAFORMA: TODAS</option>
         </select>
       </div>
-
       <div className="games-grid">
-        {games.map((game) => (
-          <GameCard key={game._id} game={game} />
-        ))}
+        {games.length > 0 ? (
+          games.map((game) => (
+            <GameCard
+              key={game._id}
+              game={game}
+              onEdit={(game) => {
+                setShowForm(false);
+                setSelectedGame(game);
+              }}
+            />
+          ))
+        ) : (
+          <div className="comments-empty">
+            <h3>NO HAY JUEGOS QUE MOSTRAR</h3>
+            <p>AÚN NO HAY EXPEDIENTES EN TU BIBLIOTECA.</p>
+          </div>
+        )}
       </div>
-
       <div className="document-footer">
         MOSTRANDO {games.length} EXPEDIENTES
       </div>
