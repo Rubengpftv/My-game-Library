@@ -13,8 +13,14 @@ import Ratings from "./pages/Ratings";
 import "./App.css";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
 
+  // Esperamos a comprobar si existe una sesión válida.
+  if (isLoading) {
+    return null;
+  }
+
+  // Si terminó la comprobación y no hay sesión, redirigimos.
   if (!isAuthenticated) {
     return <Navigate to="/home" replace />;
   }

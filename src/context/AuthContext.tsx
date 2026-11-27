@@ -1,4 +1,18 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+
+import {
+  loginRequest,
+  registerRequest,
+  getProfileRequest,
+  logoutRequest,
+} from "../services/authService";
 
 interface User {
   username: string;
@@ -8,9 +22,15 @@ interface User {
 interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => boolean;
-  register: (username: string, email: string, password: string) => boolean;
-  logout: () => void;
+  isLoading: boolean;
+  login: (email: string, password: string) => Promise<void>;
+  register: (
+    username: string,
+    email: string,
+    password: string,
+    birthDate: string,
+  ) => Promise<void>;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -21,41 +41,85 @@ interface AuthProviderProps {
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  function login(email: string, password: string): boolean {
-    if (email.trim() !== "detective@libga-pd.com" || password !== "libga123") {
-      return false;
+  // Recuperar la sesión al cargar la aplicación.
+  useEffect(() => {
+    async function restoreSession() {
+      const token = localStorage.getItem("token");
+
+      if (!token) {
+        setIsLoading(false);
+        return;
+      }
+
+      try {
+        const response = await getProfileRequest();
+
+        setUser({
+          username: response.user.name,
+          email: response.user.email,
+        });
+      } catch {
+        localStorage.removeItem("token");
+        setUser(null);
+      } finally {
+        setIsLoading(false);
+      }
     }
 
-    // Comprobamos las credenciales mock.
-    setUser({
-      username: "Detective Principal",
-      email,
-    });
+    restoreSession();
+  }, []);
 
-    return true;
+  // Iniciar sesión.
+  async function login(email: string, password: string): Promise<void> {
+    const response = await loginRequest(email, password);
+
+    localStorage.setItem("token", response.token);
+
+    setUser({
+      username: response.user.name,
+      email: response.user.email,
+    });
   }
 
-  function register(
+  // Registrar una cuenta.
+  async function register(
     username: string,
     email: string,
     password: string,
-  ): boolean {
-    if (!username.trim() || !email.trim() || !password.trim()) {
-      return false;
+    birthDate: string,
+  ): Promise<void> {
+    const [year, month, day] = birthDate.split("-").map(Number);
+
+    const today = new Date();
+    let age = today.getFullYear() - year;
+
+    const birthdayNotReached =
+      today.getMonth() + 1 < month ||
+      (today.getMonth() + 1 === month && today.getDate() < day);
+
+    if (birthdayNotReached) {
+      age--;
     }
 
-    // El registro simulado inicia sesión directamente.
-    setUser({
-      username,
+    await registerRequest({
+      name: username,
       email,
+      password,
+      age,
+      birthDate,
     });
-
-    return true;
   }
 
-  function logout() {
-    setUser(null);
+  // Cerrar sesión.
+  async function logout(): Promise<void> {
+    try {
+      await logoutRequest();
+    } finally {
+      localStorage.removeItem("token");
+      setUser(null);
+    }
   }
 
   return (
@@ -63,6 +127,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       value={{
         user,
         isAuthenticated: user !== null,
+        isLoading,
         login,
         register,
         logout,

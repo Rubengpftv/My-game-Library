@@ -18,11 +18,16 @@ function FolderLayout() {
 
   const isHome = location.pathname === "/home";
 
-  function handleLogout() {
-    logout();
-    navigate("/home");
+  async function handleLogout() {
+    try {
+      await logout();
+    } catch (error) {
+      console.error("Error al cerrar sesión en el servidor:", error);
+    } finally {
+      navigate("/home");
+    }
   }
-
+  
   return (
     <main className="folder">
       <header className="folder-header">
