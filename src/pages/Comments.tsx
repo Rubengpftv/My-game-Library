@@ -1,38 +1,64 @@
-import { useState } from "react";
-import { comments as initialComments } from "../data/comments";
+import { useEffect, useState } from "react";
+import { getGamesRequest } from "../services/gameService";
+import {
+  getCommentsRequest,
+  createCommentRequest,
+  updateCommentRequest,
+  deleteCommentRequest,
+} from "../services/commentService";
+import type { Game } from "../data/games";
 import type { Comment } from "../data/comments";
-import { games } from "../data/games";
 
 function Comments() {
-  // Estado de los comentarios
-  const [comments, setComments] = useState<Comment[]>(initialComments);
+  const [games, setGames] = useState<Game[]>([]);
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Estados de búsqueda y filtrado
   const [search, setSearch] = useState("");
   const [selectedGame, setSelectedGame] = useState("all");
 
-  // Estados del formulario
   const [showForm, setShowForm] = useState(false);
-  const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [formGameId, setFormGameId] = useState("");
   const [formContent, setFormContent] = useState("");
   const [formStatus, setFormStatus] = useState<Comment["status"]>("PUBLICADO");
 
-  // Filtrado de comentarios
-  const filteredComments = comments.filter((comment) => {
-    const game = games.find((item) => item.id === comment.gameId);
+  useEffect(() => {
+    async function loadData() {
+      try {
+        const [gamesResponse, commentsResponse] = await Promise.all([
+          getGamesRequest(),
+          getCommentsRequest(),
+        ]);
 
+        setGames(gamesResponse);
+        setComments(commentsResponse);
+      } catch (error) {
+        setError(
+          error instanceof Error
+            ? error.message
+            : "No se pudieron cargar los comentarios.",
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    loadData();
+  }, []);
+
+  const filteredComments = comments.filter((comment) => {
     const matchesSearch =
       comment.content.toLowerCase().includes(search.toLowerCase()) ||
-      game?.title.toLowerCase().includes(search.toLowerCase());
+      comment.game.title.toLowerCase().includes(search.toLowerCase());
 
     const matchesGame =
-      selectedGame === "all" || comment.gameId === Number(selectedGame);
+      selectedGame === "all" || comment.game._id === selectedGame;
 
     return matchesSearch && matchesGame;
   });
 
-  // Abrir formulario para crear un comentario
   function handleCreate() {
     setEditingCommentId(null);
     setFormGameId("");
@@ -41,59 +67,76 @@ function Comments() {
     setShowForm(true);
   }
 
-  // Abrir formulario para editar un comentario
   function handleEdit(comment: Comment) {
-    setEditingCommentId(comment.id);
-    setFormGameId(String(comment.gameId));
+    setEditingCommentId(comment._id);
+    setFormGameId(comment.game._id);
     setFormContent(comment.content);
     setFormStatus(comment.status);
     setShowForm(true);
   }
 
-  // Guardar comentario nuevo o editado
-  function handleSubmit(
-    event: Parameters<NonNullable<React.ComponentProps<"form">["onSubmit"]>>[0],
-  ) {
+  async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!formGameId || !formContent.trim()) {
       return;
     }
 
-    if (editingCommentId !== null) {
-      setComments((currentComments) =>
-        currentComments.map((comment) =>
-          comment.id === editingCommentId
-            ? {
-                ...comment,
-                gameId: Number(formGameId),
-                content: formContent.trim(),
-                status: formStatus,
-              }
-            : comment,
-        ),
-      );
-    } else {
-      const newComment: Comment = {
-        id: Math.max(0, ...comments.map((comment) => comment.id)) + 1,
-        gameId: Number(formGameId),
-        date: new Date().toLocaleDateString("es-ES"),
+    try {
+      const data = {
+        gameId: formGameId,
         content: formContent.trim(),
         status: formStatus,
       };
 
-      setComments((currentComments) => [newComment, ...currentComments]);
-    }
+      if (editingCommentId !== null) {
+        await updateCommentRequest(editingCommentId, data);
+      } else {
+        await createCommentRequest(data);
+      }
 
-    setShowForm(false);
-    setEditingCommentId(null);
+      const updatedComments = await getCommentsRequest();
+      setComments(updatedComments);
+
+      setShowForm(false);
+      setEditingCommentId(null);
+    } catch (error) {
+      alert(
+        error instanceof Error
+          ? error.message
+          : "No se pudo guardar el comentario.",
+      );
+    }
   }
 
-  // Eliminar comentario
-  function handleDelete(commentId: number) {
-    setComments((currentComments) =>
-      currentComments.filter((comment) => comment.id !== commentId),
+  async function handleDelete(commentId: string) {
+    const confirmed = window.confirm(
+      "¿Estás seguro de que quieres eliminar este comentario?",
     );
+
+    if (!confirmed) return;
+
+    try {
+      await deleteCommentRequest(commentId);
+
+      setComments((currentComments) =>
+        currentComments.filter((comment) => comment._id !== commentId),
+      );
+    } catch (error) {
+      alert(
+        error instanceof Error
+          ? error.message
+          : "No se pudo eliminar el comentario.",
+      );
+    }
+  }
+
+  if (isLoading) {
+    return <div className="comments-page">CARGANDO COMENTARIOS...</div>;
+  }
+
+  if (error) {
+    return <div className="comments-page">ERROR: {error}</div>;
   }
 
   return (
@@ -110,7 +153,11 @@ function Comments() {
           <small>Registro de observaciones personales.</small>
         </div>
 
-        <button className="comment-create-button" onClick={handleCreate}>
+        <button
+          className="comment-create-button"
+          onClick={handleCreate}
+          disabled={games.length === 0}
+        >
           + NUEVO COMENTARIO
         </button>
       </section>
@@ -146,7 +193,7 @@ function Comments() {
             <option value="">SELECCIONA UN VIDEOJUEGO</option>
 
             {games.map((game) => (
-              <option key={game.id} value={game.id}>
+              <option key={game._id} value={game._id}>
                 {game.title}
               </option>
             ))}
@@ -205,7 +252,7 @@ function Comments() {
           <option value="all">VIDEOJUEGO: TODOS</option>
 
           {games.map((game) => (
-            <option key={game.id} value={game.id}>
+            <option key={game._id} value={game._id}>
               {game.title}
             </option>
           ))}
@@ -214,49 +261,45 @@ function Comments() {
 
       <div className="comments-list">
         {filteredComments.length > 0 ? (
-          filteredComments.map((comment) => {
-            const game = games.find((item) => item.id === comment.gameId);
+          filteredComments.map((comment) => (
+            <article className="comment-card" key={comment._id}>
+              <div className="comment-card-reference">
+                <span>
+                  COMENTARIO N.º {comment._id.slice(-3).toUpperCase()}
+                </span>
+                <span>
+                  {new Date(comment.date).toLocaleDateString("es-ES")}
+                </span>
+              </div>
 
-            return (
-              <article className="comment-card" key={comment.id}>
-                <div className="comment-card-reference">
-                  <span>
-                    COMENTARIO N.º {String(comment.id).padStart(3, "0")}
-                  </span>
-                  <span>{comment.date}</span>
-                </div>
+              <h3>{comment.game.title}</h3>
 
-                <h3>{game?.title ?? "VIDEOJUEGO DESCONOCIDO"}</h3>
+              <p>{comment.content}</p>
 
-                <p>{comment.content}</p>
+              <div className="comment-card-footer">
+                <span
+                  className={
+                    comment.status === "PUBLICADO" ? "completed" : "in-progress"
+                  }
+                >
+                  {comment.status}
+                </span>
 
-                <div className="comment-card-footer">
-                  <span
-                    className={
-                      comment.status === "PUBLICADO"
-                        ? "completed"
-                        : "in-progress"
-                    }
+                <div className="comment-actions">
+                  <button type="button" onClick={() => handleEdit(comment)}>
+                    EDITAR
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(comment._id)}
                   >
-                    {comment.status}
-                  </span>
-
-                  <div className="comment-actions">
-                    <button type="button" onClick={() => handleEdit(comment)}>
-                      EDITAR
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(comment.id)}
-                    >
-                      ELIMINAR
-                    </button>
-                  </div>
+                    ELIMINAR
+                  </button>
                 </div>
-              </article>
-            );
-          })
+              </div>
+            </article>
+          ))
         ) : (
           <div className="comments-empty">
             <h3>NINGÚN REGISTRO ENCONTRADO</h3>

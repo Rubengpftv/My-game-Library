@@ -1,73 +1,68 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { games } from "../data/games";
-import { mockPurchaseData } from "../data/ratings";
 import type { Game } from "../data/games";
-
-type RankingGame = Game & {
-  purchaseDate: string;
-  price: number;
-};
+import { getGamesRequest } from "../services/gameService";
 
 function Ratings() {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [games, setGames] = useState<Game[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  // Unimos los videojuegos con sus datos económicos y de adquisición.
-  const rankingGames: RankingGame[] = games.map((game) => {
-    const purchase = mockPurchaseData.find((item) => item.gameId === game.id);
+  useEffect(() => {
+    async function loadGames() {
+      try {
+        setIsLoading(true);
+        setError("");
 
-    return {
-      ...game,
-      purchaseDate: purchase?.purchaseDate ?? "",
-      price: purchase?.price ?? 0,
-    };
-  });
+        const gamesData = await getGamesRequest();
+        setGames(gamesData);
+      } catch (error) {
+        console.error("Error al cargar los juegos:", error);
+        setError("No se pudieron cargar las valoraciones.");
+      } finally {
+        setIsLoading(false);
+      }
+    }
 
-  const ratedGames = rankingGames.filter(
-    (game) => game.score !== "—" && !Number.isNaN(Number(game.score)),
-  );
+    loadGames();
+  }, []);
 
-  const unratedGames = rankingGames.filter(
-    (game) => game.score === "—" || Number.isNaN(Number(game.score)),
-  );
+  const rankingGames = games;
+
+  const ratedGames = rankingGames.filter((game) => game.score !== null);
+
+  const unratedGames = rankingGames.filter((game) => game.score === null);
 
   const bestRated = [...ratedGames].sort(
-    (a, b) => Number(b.score) - Number(a.score),
+    (a, b) => (b.score ?? 0) - (a.score ?? 0),
   );
 
   const worstRated = [...ratedGames].sort(
-    (a, b) => Number(a.score) - Number(b.score),
+    (a, b) => (a.score ?? 0) - (b.score ?? 0),
   );
 
-  const oldestGames = [...rankingGames].sort(
+  const gamesWithPurchaseDate = rankingGames.filter(
+    (game) => game.purchaseDate,
+  );
+
+  const oldestGames = [...gamesWithPurchaseDate].sort(
     (a, b) =>
-      new Date(a.purchaseDate).getTime() - new Date(b.purchaseDate).getTime(),
+      new Date(a.purchaseDate!).getTime() - new Date(b.purchaseDate!).getTime(),
   );
 
-  const newestGames = [...rankingGames].sort(
+  const newestGames = [...gamesWithPurchaseDate].sort(
     (a, b) =>
-      new Date(b.purchaseDate).getTime() - new Date(a.purchaseDate).getTime(),
+      new Date(b.purchaseDate!).getTime() - new Date(a.purchaseDate!).getTime(),
   );
 
-  const mostExpensive = [...rankingGames].sort((a, b) => b.price - a.price);
-
-  const cheapest = [...rankingGames].sort((a, b) => a.price - b.price);
-
-  const averageScore = ratedGames.length
-    ? (
-        ratedGames.reduce((total, game) => total + Number(game.score), 0) /
-        ratedGames.length
-      ).toFixed(2)
-    : "—";
-
-  const totalSpent = rankingGames.reduce(
-    (total, game) => total + game.price,
-    0,
-  );
-
-  const averagePrice = rankingGames.length
-    ? totalSpent / rankingGames.length
-    : 0;
+  const averageScore =
+    ratedGames.length > 0
+      ? (
+          ratedGames.reduce((total, game) => total + (game.score ?? 0), 0) /
+          ratedGames.length
+        ).toFixed(2)
+      : "—";
 
   const formatPrice = (price: number) =>
     price.toLocaleString("es-ES", {
@@ -75,8 +70,8 @@ function Ratings() {
       currency: "EUR",
     });
 
-  const formatDate = (date: string) =>
-    new Date(`${date}T12:00:00`).toLocaleDateString("es-ES");
+  const formatDate = (date?: string | null) =>
+    date ? new Date(date).toLocaleDateString("es-ES") : "NO DISPONIBLE";
 
   const getCounts = (values: string[]) => {
     return Object.entries(
@@ -112,9 +107,9 @@ function Ratings() {
   }: {
     title: string;
     description: string;
-    ranking: RankingGame[];
-    value: (game: RankingGame) => string;
-    formatValue?: (game: RankingGame) => string;
+    ranking: Game[];
+    value: (game: Game) => string;
+    formatValue?: (game: Game) => string;
     id: string;
   }) {
     const isExpanded = expanded[id];
@@ -133,12 +128,12 @@ function Ratings() {
         {visibleGames.length > 0 ? (
           <ol className="rating-ranking-list">
             {visibleGames.map((game, index) => (
-              <li key={game.id}>
+              <li key={game._id}>
                 <span className="rating-rank-number">
                   {String(index + 1).padStart(2, "0")}
                 </span>
 
-                <Link to={`/library/${game.id}`} className="rating-game-name">
+                <Link to={`/library/${game._id}`} className="rating-game-name">
                   {game.title}
                   <small>{game.platform}</small>
                 </Link>
@@ -213,6 +208,14 @@ function Ratings() {
     );
   }
 
+  if (isLoading) {
+    return <p>Cargando valoraciones...</p>;
+  }
+
+  if (error) {
+    return <p>{error}</p>;
+  }
+
   return (
     <div className="ratings-page">
       <header className="ratings-header">
@@ -238,13 +241,13 @@ function Ratings() {
 
         <article className="rating-overview-card">
           <span>TOTAL INVESTMENT</span>
-          <strong>{formatPrice(totalSpent)}</strong>
+          <strong>NO DISPONIBLE</strong>
           <small>DINERO INVERTIDO</small>
         </article>
 
         <article className="rating-overview-card">
           <span>AVERAGE PRICE</span>
-          <strong>{formatPrice(averagePrice)}</strong>
+          <strong>NO DISPONIBLE</strong>
           <small>PRECIO MEDIO POR JUEGO</small>
         </article>
       </section>
@@ -260,7 +263,7 @@ function Ratings() {
           title="BEST RATED"
           description="JUEGOS CON MAYOR PUNTUACIÓN"
           ranking={bestRated}
-          value={(game) => game.score}
+          value={(game) => String(game.score ?? "—")}
           formatValue={(game) => `${game.score} / 10`}
         />
 
@@ -269,7 +272,7 @@ function Ratings() {
           title="LOWEST RATED"
           description="JUEGOS CON MENOR PUNTUACIÓN"
           ranking={worstRated}
-          value={(game) => game.score}
+          value={(game) => String(game.score ?? "—")}
           formatValue={(game) => `${game.score} / 10`}
         />
       </div>
@@ -306,30 +309,7 @@ function Ratings() {
       </div>
 
       <div className="ratings-category-heading">
-        <h2>03 / ECONOMÍA</h2>
-        <span>FINANCIAL RECORDS</span>
-      </div>
-
-      <div className="ratings-grid">
-        <RankingList
-          id="expensive"
-          title="MOST EXPENSIVE"
-          description="MAYOR PRECIO DE COMPRA"
-          ranking={mostExpensive}
-          value={(game) => formatPrice(game.price)}
-        />
-
-        <RankingList
-          id="cheapest"
-          title="LOWEST PRICE"
-          description="MENOR PRECIO DE COMPRA"
-          ranking={cheapest}
-          value={(game) => formatPrice(game.price)}
-        />
-      </div>
-
-      <div className="ratings-category-heading">
-        <h2>04 / CURIOSIDADES</h2>
+        <h2>03 / CURIOSIDADES</h2>
         <span>COLLECTION INSIGHTS</span>
       </div>
 
@@ -357,7 +337,7 @@ function Ratings() {
       </div>
 
       <footer className="ratings-footer">
-        <p>LOS PRECIOS Y FECHAS DE ADQUISICIÓN SON DATOS SIMULADOS.</p>
+        <p>LOS DATOS SE OBTIENEN DE LOS REGISTROS DE LA COLECCIÓN.</p>
         <p>LIBGA P.D. / END OF CLASSIFICATION REPORT</p>
       </footer>
     </div>

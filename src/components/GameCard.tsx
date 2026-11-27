@@ -7,14 +7,30 @@ interface GameCardProps {
 
 function GameCard({ game }: GameCardProps) {
   return (
-    <Link to={`/library/${game.id}`} className="game-card-link">
+    <Link to={`/library/${game._id}`} className="game-card-link">
       <article className="game-card">
         <div className="game-card-reference">
-          <span>N.º {String(game.id).padStart(3, "0")}</span>
+          <span>N.º {game._id.slice(-3).toUpperCase()}</span>
           <span>GA / 024</span>
         </div>
 
-        <div className="game-cover-placeholder">PORTADA NO DISPONIBLE</div>
+        <div className="game-cover-placeholder">
+          {game.imageUrl ? (
+            <img
+              src={game.imageUrl}
+              alt={`Portada de ${game.title}`}
+              className="game-cover-image"
+              onError={(event) => {
+                event.currentTarget.style.display = "none";
+                event.currentTarget.parentElement?.classList.add(
+                  "game-cover-unavailable",
+                );
+              }}
+            />
+          ) : (
+            "PORTADA NO DISPONIBLE"
+          )}
+        </div>
 
         <h3>{game.title}</h3>
 
@@ -23,15 +39,11 @@ function GameCard({ game }: GameCardProps) {
         </p>
 
         <div className="game-card-footer">
-          <span
-            className={
-              game.status === "COMPLETADO" ? "completed" : "in-progress"
-            }
-          >
-            {game.status}
+          <span className={game.completed ? "completed" : "in-progress"}>
+            {game.completed ? "COMPLETADO" : "EN CURSO"}
           </span>
 
-          <span>{game.score}/10</span>
+          <span>{game.score ?? "—"}/10</span>
         </div>
       </article>
     </Link>

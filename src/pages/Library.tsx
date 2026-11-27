@@ -1,10 +1,41 @@
+import { useEffect, useState } from "react";
 import GameCard from "../components/GameCard";
-import { games } from "../data/games";
+import { getGamesRequest } from "../services/gameService";
+import type { Game } from "../data/games";
 
 function Library() {
-  const completedGames = games.filter(
-    (game) => game.status === "COMPLETADO",
-  ).length;
+  const [games, setGames] = useState<Game[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function loadGames() {
+      try {
+        const response = await getGamesRequest();
+        setGames(response);
+      } catch (error) {
+        setError(
+          error instanceof Error
+            ? error.message
+            : "No se pudo cargar la biblioteca.",
+        );
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    loadGames();
+  }, []);
+
+  const completedGames = games.filter((game) => game.completed).length;
+
+  if (isLoading) {
+    return <div className="library-page">CARGANDO BIBLIOTECA...</div>;
+  }
+
+  if (error) {
+    return <div className="library-page">ERROR: {error}</div>;
+  }
 
   return (
     <div className="library-page">
@@ -33,11 +64,9 @@ function Library() {
           placeholder="BUSCAR TÍTULO O EXPEDIENTE..."
           disabled
         />
-
         <select disabled defaultValue="all">
           <option value="all">ESTADO: TODOS</option>
         </select>
-
         <select disabled defaultValue="all">
           <option value="all">PLATAFORMA: TODAS</option>
         </select>
@@ -45,12 +74,12 @@ function Library() {
 
       <div className="games-grid">
         {games.map((game) => (
-          <GameCard key={game.id} game={game} />
+          <GameCard key={game._id} game={game} />
         ))}
       </div>
 
       <div className="document-footer">
-        MOSTRANDO 01-{games.length} DE {games.length} EXPEDIENTES
+        MOSTRANDO {games.length} EXPEDIENTES
       </div>
     </div>
   );

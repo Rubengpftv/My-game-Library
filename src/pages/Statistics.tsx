@@ -1,17 +1,49 @@
-import { games } from "../data/games";
-import { comments } from "../data/comments";
+import { useEffect, useState } from "react";
+import type { Game } from "../data/games";
+import type { Comment } from "../data/comments";
+import { getGamesRequest } from "../services/gameService";
+import { getCommentsRequest } from "../services/commentService";
 
 function Statistics() {
-  const completedGames = games.filter((game) => game.status === "COMPLETADO");
+  const [games, setGames] = useState<Game[]>([]);
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const inProgressGames = games.filter((game) => game.status === "EN CURSO");
+  useEffect(() => {
+    async function loadStatistics() {
+      try {
+        setIsLoading(true);
+        setError("");
 
-  const ratedGames = completedGames.filter((game) => game.score !== "—");
+        const [gamesData, commentsData] = await Promise.all([
+          getGamesRequest(),
+          getCommentsRequest(),
+        ]);
+
+        setGames(gamesData);
+        setComments(commentsData);
+      } catch (error) {
+        console.error("Error al cargar las estadísticas:", error);
+        setError("No se pudieron cargar las estadísticas.");
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    loadStatistics();
+  }, []);
+
+  const completedGames = games.filter((game) => game.completed);
+
+  const inProgressGames = games.filter((game) => !game.completed);
+
+  const ratedGames = completedGames.filter((game) => game.score !== null);
 
   const averageScore =
     ratedGames.length > 0
       ? (
-          ratedGames.reduce((total, game) => total + Number(game.score), 0) /
+          ratedGames.reduce((total, game) => total + (game.score ?? 0), 0) /
           ratedGames.length
         ).toFixed(2)
       : "—";
@@ -33,6 +65,14 @@ function Statistics() {
     result[game.genre] = (result[game.genre] || 0) + 1;
     return result;
   }, {});
+
+  if (isLoading) {
+    return <p>Cargando estadísticas...</p>;
+  }
+
+  if (error) {
+    return <p>{error}</p>;
+  }
 
   return (
     <div className="statistics-page">

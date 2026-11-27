@@ -1,28 +1,47 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { initialProfile } from "../data/profile";
 import type { Profile } from "../data/profile";
-import { games } from "../data/games";
-import { comments } from "../data/comments";
-import { useNavigate } from "react-router-dom";
+import type { Game } from "../data/games";
+import type { Comment } from "../data/comments";
+import { getGamesRequest } from "../services/gameService";
+import { getCommentsRequest } from "../services/commentService";
 
 function ProfilePage() {
   const navigate = useNavigate();
+
   const [profile, setProfile] = useState<Profile>(initialProfile);
   const [isEditing, setIsEditing] = useState(false);
+
+  const [games, setGames] = useState<Game[]>([]);
+  const [comments, setComments] = useState<Comment[]>([]);
 
   const [formUsername, setFormUsername] = useState(profile.username);
   const [formEmail, setFormEmail] = useState(profile.email);
   const [formAvatar, setFormAvatar] = useState(profile.avatar);
   const [formBiography, setFormBiography] = useState(profile.biography);
 
-  // Estadísticas calculadas a partir de los datos existentes
-  const completedGames = games.filter(
-    (game) => game.status === "COMPLETADO",
-  ).length;
+  useEffect(() => {
+    async function loadProfileStatistics() {
+      try {
+        const [gamesData, commentsData] = await Promise.all([
+          getGamesRequest(),
+          getCommentsRequest(),
+        ]);
 
-  const inProgressGames = games.filter(
-    (game) => game.status === "EN CURSO",
-  ).length;
+        setGames(gamesData);
+        setComments(commentsData);
+      } catch (error) {
+        console.error("Error al cargar las estadísticas:", error);
+      }
+    }
+
+    loadProfileStatistics();
+  }, []);
+
+  const completedGames = games.filter((game) => game.completed).length;
+
+  const inProgressGames = games.filter((game) => !game.completed).length;
 
   const publishedComments = comments.filter(
     (comment) => comment.status === "PUBLICADO",
@@ -100,7 +119,6 @@ function ProfilePage() {
           <h3>RESUMEN DE ACTIVIDAD</h3>
 
           <div className="profile-statistics-grid">
-            {/* REGISTRO DE COLECCIÓN */}
             <article className="profile-stat-container">
               <h4>REGISTRO DE COLECCIÓN</h4>
 
@@ -115,23 +133,23 @@ function ProfilePage() {
               </div>
             </article>
 
-            {/* ESTADO DE LA COLECCIÓN */}
             <article className="profile-stat-container">
               <h4>ESTADO DE LA COLECCIÓN</h4>
+
               <div className="profile-stat-row">
                 <span>En curso</span>
                 <strong>{inProgressGames}</strong>
               </div>
+
               <ul className="profile-game-list profile-game-list-scroll">
                 {games
-                  .filter((game) => game.status === "EN CURSO")
+                  .filter((game) => !game.completed)
                   .map((game) => (
-                    <li key={game.id}>{game.title}</li>
+                    <li key={game._id}>{game.title}</li>
                   ))}
-              </ul>{" "}
+              </ul>
             </article>
 
-            {/* JUEGOS COMPLETADOS */}
             <article className="profile-stat-container">
               <h4>JUEGOS COMPLETADOS</h4>
 
@@ -142,29 +160,31 @@ function ProfilePage() {
 
               <details className="profile-completed-details">
                 <summary>CONSULTAR COLECCIÓN</summary>
+
                 <ul className="profile-game-list profile-game-list-scroll">
                   {games
-                    .filter((game) => game.status === "COMPLETADO")
+                    .filter((game) => game.completed)
                     .map((game) => (
-                      <li key={game.id}>{game.title}</li>
+                      <li key={game._id}>{game.title}</li>
                     ))}
-                </ul>{" "}
+                </ul>
               </details>
             </article>
 
-            {/* ACTIVIDAD */}
             <article className="profile-stat-container">
               <h4>ACTIVIDAD</h4>
+
               <div className="profile-stat-row">
                 <span>Comentarios publicados</span>
                 <strong>{publishedComments}</strong>
               </div>
+
               <button
                 className="profile-comments-button"
                 onClick={() => navigate("/comments")}
               >
                 IR A COMMENTS →
-              </button>{" "}
+              </button>
             </article>
           </div>
         </section>
