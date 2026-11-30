@@ -139,6 +139,7 @@ function Library() {
       {(showForm || selectedGame) && (
         <div className="game-form-container">
           <GameForm
+            key={selectedGame?._id ?? "new"}
             game={selectedGame ?? undefined}
             onSubmit={selectedGame ? handleUpdateGame : handleCreateGame}
             onCancel={() => {
