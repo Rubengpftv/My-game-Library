@@ -9,6 +9,7 @@ import {
 } from "../services/gameService";
 import type { GameData } from "../services/gameService";
 import type { Game } from "../data/games";
+import ConfirmModal from "../components/ConfirmModal";
 
 function Library() {
   const [games, setGames] = useState<Game[]>([]);
@@ -19,6 +20,8 @@ function Library() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [platformFilter, setPlatformFilter] = useState("all");
+  const [gameToDelete, setGameToDelete] = useState<Game | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   async function loadGames() {
     const response = await getGamesRequest();
@@ -58,27 +61,29 @@ function Library() {
     setSelectedGame(null);
   }
 
-  async function handleDeleteGame(game: Game) {
-    const confirmed = window.confirm(
-      `¿Estás seguro de que quieres eliminar "${game.title}"? Esta acción no se puede deshacer.`,
-    );
+  async function handleDeleteGame() {
+    if (!gameToDelete || isDeleting) return;
 
-    if (!confirmed) return;
+    setIsDeleting(true);
 
     try {
-      await deleteGameRequest(game._id);
+      await deleteGameRequest(gameToDelete._id);
       await loadGames();
 
-      if (selectedGame?._id === game._id) {
+      if (selectedGame?._id === gameToDelete._id) {
         setSelectedGame(null);
         setShowForm(false);
       }
+
+      setGameToDelete(null);
     } catch (error) {
       setError(
         error instanceof Error
           ? error.message
           : "No se pudo eliminar el videojuego.",
       );
+    } finally {
+      setIsDeleting(false);
     }
   }
 
@@ -111,6 +116,24 @@ function Library() {
 
   return (
     <div className="library-page">
+      <ConfirmModal
+        isOpen={gameToDelete !== null}
+        title="ELIMINAR VIDEOJUEGO"
+        message={
+          gameToDelete
+            ? `¿Estás seguro de que quieres eliminar "${gameToDelete.title}"? Esta acción no se puede deshacer.`
+            : ""
+        }
+        confirmText="ELIMINAR"
+        cancelText="CANCELAR"
+        isLoading={isDeleting}
+        onConfirm={handleDeleteGame}
+        onCancel={() => {
+          if (!isDeleting) {
+            setGameToDelete(null);
+          }
+        }}
+      />
       <div className="document-reference">
         <span>G.A. / ARCHIVO PERSONAL</span>
         <span>SECCIÓN 02 - CATÁLOGO DE EVIDENCIAS</span>
@@ -189,7 +212,7 @@ function Library() {
                 setShowForm(false);
                 setSelectedGame(game);
               }}
-              onDelete={handleDeleteGame}
+              onDelete={(game) => setGameToDelete(game)}
             />
           ))
         ) : (

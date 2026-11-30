@@ -21,27 +21,32 @@ function CommentForm({ games, comment, onSubmit, onCancel }: CommentFormProps) {
   const [formStatus, setFormStatus] = useState<Comment["status"]>(
     comment?.status ?? "PUBLICADO",
   );
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!formGameId || !formContent.trim()) {
+    if (isSubmitting || !formGameId || !formContent.trim()) {
       return;
     }
 
-    await onSubmit({
-      gameId: formGameId,
-      content: formContent.trim(),
-      status: formStatus,
-    });
+    setIsSubmitting(true);
+
+    try {
+      await onSubmit({
+        gameId: formGameId,
+        content: formContent.trim(),
+        status: formStatus,
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
     <form className="comment-form" onSubmit={handleSubmit}>
       <h3>{comment ? "EDITAR COMENTARIO" : "NUEVO COMENTARIO"}</h3>
-
       <label htmlFor="comment-game">VIDEOJUEGO</label>
-
       <select
         id="comment-game"
         value={formGameId}
@@ -56,9 +61,7 @@ function CommentForm({ games, comment, onSubmit, onCancel }: CommentFormProps) {
           </option>
         ))}
       </select>
-
       <label htmlFor="comment-content">CONTENIDO</label>
-
       <textarea
         id="comment-content"
         value={formContent}
@@ -67,9 +70,7 @@ function CommentForm({ games, comment, onSubmit, onCancel }: CommentFormProps) {
         rows={4}
         required
       />
-
       <label htmlFor="comment-status">ESTADO</label>
-
       <select
         id="comment-status"
         value={formStatus}
@@ -80,16 +81,19 @@ function CommentForm({ games, comment, onSubmit, onCancel }: CommentFormProps) {
         <option value="PUBLICADO">PUBLICADO</option>
         <option value="BORRADOR">BORRADOR</option>
       </select>
-
       <div className="comment-form-actions">
-        <button type="submit">
-          {comment ? "GUARDAR CAMBIOS" : "CREAR COMENTARIO"}
+        <button type="submit" disabled={isSubmitting}>
+          {isSubmitting
+            ? "GUARDANDO..."
+            : comment
+              ? "GUARDAR CAMBIOS"
+              : "CREAR COMENTARIO"}
         </button>
 
-        <button type="button" onClick={onCancel}>
+        <button type="button" onClick={onCancel} disabled={isSubmitting}>
           CANCELAR
         </button>
-      </div>
+      </div>{" "}
     </form>
   );
 }

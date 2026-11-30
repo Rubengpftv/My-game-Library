@@ -1906,3 +1906,138 @@
   border-color: #873d36;
   color: #fff5ef;
 }
+
+/* =================================
+   MODAL DE CONFIRMACIÓN
+================================= */
+
+.confirm-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  padding: 20px;
+  box-sizing: border-box;
+
+  background: rgba(23, 38, 56, 0.65);
+  backdrop-filter: blur(2px);
+}
+
+.confirm-modal {
+  width: 100%;
+  max-width: 420px;
+  box-sizing: border-box;
+
+  padding: 25px;
+
+  background: #f1ecdd;
+  border: 2px solid #897650;
+  box-shadow: 5px 7px 18px rgba(0, 0, 0, 0.3);
+
+  color: #39352c;
+  font-family: inherit;
+}
+
+.confirm-modal h2 {
+  margin: 0 0 15px;
+  padding-bottom: 12px;
+
+  border-bottom: 1px solid #b9ad92;
+
+  font-size: 17px;
+  letter-spacing: 1px;
+}
+
+.confirm-modal p {
+  margin: 0;
+
+  font-size: 12px;
+  line-height: 1.7;
+  color: #655b47;
+}
+
+.confirm-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+
+  margin-top: 25px;
+  padding-top: 15px;
+
+  border-top: 1px solid #c5b99b;
+}
+
+.confirm-modal-actions button {
+  padding: 9px 13px;
+
+  border: 1px solid #776b55;
+  background: transparent;
+  color: #39352c;
+
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+/* Cancelar */
+
+.confirm-modal-actions button:first-child:hover:not(:disabled) {
+  background: #ded5c1;
+}
+
+/* Confirmar */
+
+.confirm-modal-actions button:last-child {
+  background: #172638;
+  border-color: #172638;
+  color: #e8d5b5;
+}
+
+.confirm-modal-actions button:last-child:hover:not(:disabled) {
+  background: #293e55;
+}
+
+/* Estado deshabilitado */
+
+.confirm-modal-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Accesibilidad */
+
+.confirm-modal-actions button:focus-visible {
+  outline: 2px solid #897650;
+  outline-offset: 3px;
+}
+
+/* Responsive */
+
+@media (max-width: 450px) {
+  .confirm-modal {
+    padding: 18px;
+  }
+
+  .confirm-modal h2 {
+    font-size: 15px;
+  }
+
+  .confirm-modal-actions {
+    flex-direction: column-reverse;
+  }
+
+  .confirm-modal-actions button {
+    width: 100%;
+  }
+}

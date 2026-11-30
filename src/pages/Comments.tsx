@@ -11,6 +11,7 @@ import type { Comment } from "../data/comments";
 import formatDate from "../utils/formatDate";
 import CommentForm from "../components/CommentForm";
 import type { CommentFormData } from "../components/CommentForm";
+import ConfirmModal from "../components/ConfirmModal";
 
 function Comments() {
   const [games, setGames] = useState<Game[]>([]);
@@ -23,6 +24,9 @@ function Comments() {
 
   const [showForm, setShowForm] = useState(false);
   const [editingComment, setEditingComment] = useState<Comment | null>(null);
+
+  const [commentToDelete, setCommentToDelete] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
     async function loadData() {
@@ -91,25 +95,27 @@ function Comments() {
     }
   }
 
-  async function handleDelete(commentId: string) {
-    const confirmed = window.confirm(
-      "¿Estás seguro de que quieres eliminar este comentario?",
-    );
+  async function handleDelete() {
+    if (!commentToDelete || isDeleting) return;
 
-    if (!confirmed) return;
+    setIsDeleting(true);
 
     try {
-      await deleteCommentRequest(commentId);
+      await deleteCommentRequest(commentToDelete);
 
       setComments((currentComments) =>
-        currentComments.filter((comment) => comment._id !== commentId),
+        currentComments.filter((comment) => comment._id !== commentToDelete),
       );
+
+      setCommentToDelete(null);
     } catch (error) {
       alert(
         error instanceof Error
           ? error.message
           : "No se pudo eliminar el comentario.",
       );
+    } finally {
+      setIsDeleting(false);
     }
   }
 
@@ -123,6 +129,20 @@ function Comments() {
 
   return (
     <div className="comments-page">
+      <ConfirmModal
+        isOpen={commentToDelete !== null}
+        title="ELIMINAR COMENTARIO"
+        message="¿Estás seguro de que quieres eliminar este comentario? Esta acción no se puede deshacer."
+        confirmText="ELIMINAR"
+        cancelText="CANCELAR"
+        isLoading={isDeleting}
+        onConfirm={handleDelete}
+        onCancel={() => {
+          if (!isDeleting) {
+            setCommentToDelete(null);
+          }
+        }}
+      />
       <div className="document-reference">
         <span>G.A. / ARCHIVO PERSONAL</span>
         <span>SECCIÓN 03 - REGISTRO DE COMENTARIOS</span>
@@ -219,13 +239,12 @@ function Comments() {
                   <button type="button" onClick={() => handleEdit(comment)}>
                     EDITAR
                   </button>
-
                   <button
                     type="button"
-                    onClick={() => handleDelete(comment._id)}
+                    onClick={() => setCommentToDelete(comment._id)}
                   >
                     ELIMINAR
-                  </button>
+                  </button>{" "}
                 </div>
               </div>
             </article>
