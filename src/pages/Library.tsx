@@ -16,6 +16,9 @@ function Library() {
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [selectedGame, setSelectedGame] = useState<Game | null>(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [platformFilter, setPlatformFilter] = useState("all");
 
   async function loadGames() {
     const response = await getGamesRequest();
@@ -80,6 +83,23 @@ function Library() {
   }
 
   const completedGames = games.filter((game) => game.completed).length;
+  const platforms = [...new Set(games.map((game) => game.platform))];
+
+  const filteredGames = games.filter((game) => {
+    const matchesSearch = game.title
+      .toLowerCase()
+      .includes(searchTerm.toLowerCase());
+
+    const matchesStatus =
+      statusFilter === "all" ||
+      (statusFilter === "completed" && game.completed) ||
+      (statusFilter === "in-progress" && !game.completed);
+
+    const matchesPlatform =
+      platformFilter === "all" || game.platform === platformFilter;
+
+    return matchesSearch && matchesStatus && matchesPlatform;
+  });
 
   if (isLoading) {
     return <div className="library-page">CARGANDO BIBLIOTECA...</div>;
@@ -132,20 +152,35 @@ function Library() {
         <input
           type="text"
           placeholder="BUSCAR TÍTULO O EXPEDIENTE..."
-          disabled
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
         />
 
-        <select disabled defaultValue="all">
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
           <option value="all">ESTADO: TODOS</option>
+          <option value="in-progress">EN CURSO</option>
+          <option value="completed">COMPLETADOS</option>
         </select>
 
-        <select disabled defaultValue="all">
+        <select
+          value={platformFilter}
+          onChange={(e) => setPlatformFilter(e.target.value)}
+        >
           <option value="all">PLATAFORMA: TODAS</option>
+
+          {platforms.map((platform) => (
+            <option key={platform} value={platform}>
+              {platform.toUpperCase()}
+            </option>
+          ))}
         </select>
       </div>
       <div className="games-grid">
-        {games.length > 0 ? (
-          games.map((game) => (
+        {filteredGames.length > 0 ? (
+          filteredGames.map((game) => (
             <GameCard
               key={game._id}
               game={game}
@@ -158,14 +193,23 @@ function Library() {
           ))
         ) : (
           <div className="comments-empty">
-            <h3>NO HAY JUEGOS QUE MOSTRAR</h3>
-            <p>AÚN NO HAY EXPEDIENTES EN TU BIBLIOTECA.</p>
+            <h3>
+              {games.length === 0
+                ? "NO HAY JUEGOS EN TU BIBLIOTECA"
+                : "NO SE ENCONTRARON RESULTADOS"}
+            </h3>
+
+            <p>
+              {games.length === 0
+                ? "AÚN NO HAY EXPEDIENTES EN TU BIBLIOTECA."
+                : "PRUEBA A CAMBIAR LOS FILTROS DE BÚSQUEDA."}
+            </p>
           </div>
-        )}
+        )}{" "}
       </div>
       <div className="document-footer">
-        MOSTRANDO {games.length} EXPEDIENTES
-      </div>
+        MOSTRANDO {filteredGames.length} DE {games.length} EXPEDIENTES
+      </div>{" "}
     </div>
   );
 }
