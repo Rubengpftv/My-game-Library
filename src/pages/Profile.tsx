@@ -1,42 +1,60 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { initialProfile } from "../data/profile";
-import type { Profile } from "../data/profile";
+import type { AuthUser } from "../services/authService";
+import {
+  getProfileRequest,
+  updateProfileRequest,
+} from "../services/authService";
 import type { Game } from "../data/games";
 import type { Comment } from "../data/comments";
 import { getGamesRequest } from "../services/gameService";
 import { getCommentsRequest } from "../services/commentService";
+import formatDate from "../utils/formatDate";
 
 function ProfilePage() {
   const navigate = useNavigate();
 
-  const [profile, setProfile] = useState<Profile>(initialProfile);
+  const [profile, setProfile] = useState<AuthUser | null>(null);
   const [isEditing, setIsEditing] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const [games, setGames] = useState<Game[]>([]);
   const [comments, setComments] = useState<Comment[]>([]);
 
-  const [formUsername, setFormUsername] = useState(profile.username);
-  const [formEmail, setFormEmail] = useState(profile.email);
-  const [formAvatar, setFormAvatar] = useState(profile.avatar);
-  const [formBiography, setFormBiography] = useState(profile.biography);
+  const [formUsername, setFormUsername] = useState("");
+  const [formAvatar, setFormAvatar] = useState("");
+  const [formBiography, setFormBiography] = useState("");
 
   useEffect(() => {
-    async function loadProfileStatistics() {
+    async function loadProfile() {
       try {
-        const [gamesData, commentsData] = await Promise.all([
+        setIsLoading(true);
+        setErrorMessage("");
+
+        const [profileData, gamesData, commentsData] = await Promise.all([
+          getProfileRequest(),
           getGamesRequest(),
           getCommentsRequest(),
         ]);
 
+        setProfile(profileData.user);
         setGames(gamesData);
         setComments(commentsData);
       } catch (error) {
-        console.error("Error al cargar las estadísticas:", error);
+        console.error("Error al cargar el perfil:", error);
+        setErrorMessage(
+          error instanceof Error
+            ? error.message
+            : "No se ha podido cargar el perfil.",
+        );
+      } finally {
+        setIsLoading(false);
       }
     }
 
-    loadProfileStatistics();
+    loadProfile();
   }, []);
 
   const completedGames = games.filter((game) => game.completed).length;
@@ -48,31 +66,63 @@ function ProfilePage() {
   ).length;
 
   function handleEdit() {
-    setFormUsername(profile.username);
-    setFormEmail(profile.email);
-    setFormAvatar(profile.avatar);
-    setFormBiography(profile.biography);
+    if (!profile) return;
+
+    setFormUsername(profile.name);
+    setFormAvatar(profile.avatar ?? "");
+    setFormBiography(profile.biography ?? "");
+    setErrorMessage("");
     setIsEditing(true);
   }
 
-  function handleSubmit(
-    event: Parameters<NonNullable<React.ComponentProps<"form">["onSubmit"]>>[0],
-  ) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!formUsername.trim() || !formEmail.trim()) {
+    if (!profile || isSaving) return;
+
+    if (!formUsername.trim()) {
+      setErrorMessage("El nombre de usuario es obligatorio.");
       return;
     }
 
-    setProfile({
-      ...profile,
-      username: formUsername.trim(),
-      email: formEmail.trim(),
-      avatar: formAvatar.trim(),
-      biography: formBiography.trim(),
-    });
+    try {
+      setIsSaving(true);
+      setErrorMessage("");
 
-    setIsEditing(false);
+      const response = await updateProfileRequest({
+        name: formUsername.trim(),
+        avatar: formAvatar.trim(),
+        biography: formBiography.trim(),
+      });
+
+      setProfile(response.user);
+      setIsEditing(false);
+    } catch (error) {
+      console.error("Error al actualizar el perfil:", error);
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "No se ha podido actualizar el perfil.",
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="profile-page">
+        <p>CARGANDO PERFIL...</p>
+      </div>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <div className="profile-page">
+        <p>{errorMessage || "NO SE HA PODIDO CARGAR EL PERFIL."}</p>
+      </div>
+    );
   }
 
   return (
@@ -87,22 +137,28 @@ function ProfilePage() {
         <p>Identificación del propietario del archivo.</p>
       </section>
 
+      {errorMessage && (
+        <p role="alert" className="profile-error">
+          {errorMessage}
+        </p>
+      )}
+
       <div className="profile-content">
         <section className="profile-card">
           <div className="profile-avatar">
             {profile.avatar ? (
               <img src={profile.avatar} alt="Avatar del usuario" />
             ) : (
-              <span>{profile.username.charAt(0).toUpperCase()}</span>
+              <span>{profile.name.charAt(0).toUpperCase()}</span>
             )}
           </div>
 
-          <h3>{profile.username}</h3>
+          <h3>{profile.name}</h3>
           <p>{profile.email}</p>
 
           <div className="profile-registration">
             <span>FECHA DE REGISTRO</span>
-            <strong>{profile.registrationDate}</strong>
+            <strong>{formatDate(profile.createdAt)}</strong>
           </div>
 
           <div className="profile-biography">
@@ -199,6 +255,8 @@ function ProfilePage() {
             id="profile-username"
             value={formUsername}
             onChange={(event) => setFormUsername(event.target.value)}
+            minLength={2}
+            maxLength={50}
             required
           />
 
@@ -206,9 +264,8 @@ function ProfilePage() {
           <input
             id="profile-email"
             type="email"
-            value={formEmail}
-            onChange={(event) => setFormEmail(event.target.value)}
-            required
+            value={profile.email}
+            disabled
           />
 
           <label htmlFor="profile-avatar">URL DEL AVATAR</label>
@@ -225,13 +282,23 @@ function ProfilePage() {
             id="profile-biography"
             value={formBiography}
             onChange={(event) => setFormBiography(event.target.value)}
+            maxLength={1000}
             rows={3}
           />
 
           <div className="profile-form-actions">
-            <button type="submit">GUARDAR CAMBIOS</button>
+            <button type="submit" disabled={isSaving}>
+              {isSaving ? "GUARDANDO..." : "GUARDAR CAMBIOS"}
+            </button>
 
-            <button type="button" onClick={() => setIsEditing(false)}>
+            <button
+              type="button"
+              disabled={isSaving}
+              onClick={() => {
+                setIsEditing(false);
+                setErrorMessage("");
+              }}
+            >
               CANCELAR
             </button>
           </div>

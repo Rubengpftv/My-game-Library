@@ -7,6 +7,20 @@ export interface AuthUser {
   name: string;
   email: string;
   role: "user" | "admin";
+  age?: number;
+  birthDate?: string;
+  phone?: string;
+  avatar?: string;
+  biography?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+// Datos que se pueden modificar desde el perfil.
+export interface UpdateProfileData {
+  name?: string;
+  avatar?: string;
+  biography?: string;
 }
 
 // Respuesta del endpoint de login.
@@ -18,7 +32,6 @@ interface LoginResponse {
 }
 
 // Datos necesarios para registrar un usuario.
-// age y birthDate son obligatorios en el backend.
 export interface RegisterData {
   name: string;
   email: string;
@@ -36,6 +49,11 @@ interface RegisterResponse {
 }
 
 interface ProfileResponse {
+  user: AuthUser;
+}
+
+interface UpdateProfileResponse {
+  msg: string;
   user: AuthUser;
 }
 
@@ -67,6 +85,16 @@ export function registerRequest(
 // Recuperar el perfil del usuario autenticado.
 export function getProfileRequest(): Promise<ProfileResponse> {
   return apiFetch<ProfileResponse>("/api/auth/profile");
+}
+
+// Actualizar los datos permitidos del perfil.
+export function updateProfileRequest(
+  profileData: UpdateProfileData,
+): Promise<UpdateProfileResponse> {
+  return apiFetch<UpdateProfileResponse>("/api/auth/profile", {
+    method: "PATCH",
+    body: JSON.stringify(profileData),
+  });
 }
 
 // Cerrar sesión en el backend y revocar el JWT.
