@@ -129,7 +129,7 @@ function Library() {
           }}
         >
           + NUEVO VIDEOJUEGO
-        </button>{" "}
+        </button>
       </section>
       <div className="library-summary">
         <span>{games.length} EXPEDIENTES</span>
@@ -147,7 +147,7 @@ function Library() {
             }}
           />
         </div>
-      )}{" "}
+      )}
       <div className="library-filters">
         <input
           type="text"
@@ -205,11 +205,11 @@ function Library() {
                 : "PRUEBA A CAMBIAR LOS FILTROS DE BÚSQUEDA."}
             </p>
           </div>
-        )}{" "}
+        )}
       </div>
       <div className="document-footer">
         MOSTRANDO {filteredGames.length} DE {games.length} EXPEDIENTES
-      </div>{" "}
+      </div>
     </div>
   );
 }

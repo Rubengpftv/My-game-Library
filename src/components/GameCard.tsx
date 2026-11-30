@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import type { Game } from "../data/games";
+import GameCover from "./GameCover";
 
 interface GameCardProps {
   game: Game;
@@ -18,23 +19,13 @@ function GameCard({ game, onEdit, onDelete }: GameCardProps) {
           </div>
 
           <div className="game-cover-placeholder">
-            {game.imageUrl ? (
-              <img
-                src={game.imageUrl}
-                alt={`Portada de ${game.title}`}
-                className="game-cover-image"
-                onError={(event) => {
-                  event.currentTarget.style.display = "none";
-                  event.currentTarget.parentElement?.classList.add(
-                    "game-cover-unavailable",
-                  );
-                }}
-              />
-            ) : (
-              "PORTADA NO DISPONIBLE"
-            )}
+            <GameCover
+              imageUrl={game.imageUrl}
+              title={game.title}
+              className="game-cover-image"
+            />
           </div>
-
+          
           <h3>{game.title}</h3>
 
           <p className="game-metadata">

@@ -82,7 +82,7 @@ function AppRoutes() {
               <Ratings />
             </ProtectedRoute>
           }
-        />{" "}
+        />
       </Route>
 
       <Route

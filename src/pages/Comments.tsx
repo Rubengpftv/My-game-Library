@@ -8,6 +8,9 @@ import {
 } from "../services/commentService";
 import type { Game } from "../data/games";
 import type { Comment } from "../data/comments";
+import formatDate from "../utils/formatDate";
+import CommentForm from "../components/CommentForm";
+import type { CommentFormData } from "../components/CommentForm";
 
 function Comments() {
   const [games, setGames] = useState<Game[]>([]);
@@ -19,10 +22,7 @@ function Comments() {
   const [selectedGame, setSelectedGame] = useState("all");
 
   const [showForm, setShowForm] = useState(false);
-  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
-  const [formGameId, setFormGameId] = useState("");
-  const [formContent, setFormContent] = useState("");
-  const [formStatus, setFormStatus] = useState<Comment["status"]>("PUBLICADO");
+  const [editingComment, setEditingComment] = useState<Comment | null>(null);
 
   useEffect(() => {
     async function loadData() {
@@ -60,37 +60,19 @@ function Comments() {
   });
 
   function handleCreate() {
-    setEditingCommentId(null);
-    setFormGameId("");
-    setFormContent("");
-    setFormStatus("PUBLICADO");
+    setEditingComment(null);
     setShowForm(true);
   }
 
   function handleEdit(comment: Comment) {
-    setEditingCommentId(comment._id);
-    setFormGameId(comment.game._id);
-    setFormContent(comment.content);
-    setFormStatus(comment.status);
+    setEditingComment(comment);
     setShowForm(true);
   }
 
-  async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    if (!formGameId || !formContent.trim()) {
-      return;
-    }
-
+  async function handleSubmit(data: CommentFormData) {
     try {
-      const data = {
-        gameId: formGameId,
-        content: formContent.trim(),
-        status: formStatus,
-      };
-
-      if (editingCommentId !== null) {
-        await updateCommentRequest(editingCommentId, data);
+      if (editingComment !== null) {
+        await updateCommentRequest(editingComment._id, data);
       } else {
         await createCommentRequest(data);
       }
@@ -99,7 +81,7 @@ function Comments() {
       setComments(updatedComments);
 
       setShowForm(false);
-      setEditingCommentId(null);
+      setEditingComment(null);
     } catch (error) {
       alert(
         error instanceof Error
@@ -165,76 +147,26 @@ function Comments() {
       <div className="comments-summary">
         <span>{comments.length} COMENTARIOS</span>
         <span>
-          {comments.filter((comment) => comment.status === "PUBLICADO").length}{" "}
+          {comments.filter((comment) => comment.status === "PUBLICADO").length}
           PUBLICADOS
         </span>
         <span>
-          {comments.filter((comment) => comment.status === "BORRADOR").length}{" "}
+          {comments.filter((comment) => comment.status === "BORRADOR").length}
           BORRADORES
         </span>
       </div>
 
       {showForm && (
-        <form className="comment-form" onSubmit={handleSubmit}>
-          <h3>
-            {editingCommentId !== null
-              ? "EDITAR COMENTARIO"
-              : "NUEVO COMENTARIO"}
-          </h3>
-
-          <label htmlFor="comment-game">VIDEOJUEGO</label>
-
-          <select
-            id="comment-game"
-            value={formGameId}
-            onChange={(event) => setFormGameId(event.target.value)}
-            required
-          >
-            <option value="">SELECCIONA UN VIDEOJUEGO</option>
-
-            {games.map((game) => (
-              <option key={game._id} value={game._id}>
-                {game.title}
-              </option>
-            ))}
-          </select>
-
-          <label htmlFor="comment-content">CONTENIDO</label>
-
-          <textarea
-            id="comment-content"
-            value={formContent}
-            onChange={(event) => setFormContent(event.target.value)}
-            placeholder="ESCRIBE TUS OBSERVACIONES..."
-            rows={4}
-            required
-          />
-
-          <label htmlFor="comment-status">ESTADO</label>
-
-          <select
-            id="comment-status"
-            value={formStatus}
-            onChange={(event) =>
-              setFormStatus(event.target.value as Comment["status"])
-            }
-          >
-            <option value="PUBLICADO">PUBLICADO</option>
-            <option value="BORRADOR">BORRADOR</option>
-          </select>
-
-          <div className="comment-form-actions">
-            <button type="submit">
-              {editingCommentId !== null
-                ? "GUARDAR CAMBIOS"
-                : "CREAR COMENTARIO"}
-            </button>
-
-            <button type="button" onClick={() => setShowForm(false)}>
-              CANCELAR
-            </button>
-          </div>
-        </form>
+        <CommentForm
+          key={editingComment?._id ?? "new"}
+          games={games}
+          comment={editingComment}
+          onSubmit={handleSubmit}
+          onCancel={() => {
+            setShowForm(false);
+            setEditingComment(null);
+          }}
+        />
       )}
 
       <div className="comments-filters">
@@ -267,9 +199,7 @@ function Comments() {
                 <span>
                   COMENTARIO N.º {comment._id.slice(-3).toUpperCase()}
                 </span>
-                <span>
-                  {new Date(comment.date).toLocaleDateString("es-ES")}
-                </span>
+                <span>{formatDate(comment.date)} </span>
               </div>
 
               <h3>{comment.game.title}</h3>

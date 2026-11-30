@@ -2,6 +2,8 @@ import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { getGameByIdRequest } from "../services/gameService";
 import type { Game } from "../data/games";
+import formatDate from "../utils/formatDate";
+import GameCover from "../components/GameCover";
 
 function GameDetail() {
   const { id } = useParams();
@@ -79,23 +81,13 @@ function GameDetail() {
 
       <div className="game-detail-content">
         <section className="game-detail-cover">
-          {game.imageUrl ? (
-            <img
-              src={game.imageUrl}
-              alt={`Portada de ${game.title}`}
-              className="game-detail-cover-image"
-              onError={(event) => {
-                event.currentTarget.style.display = "none";
-                event.currentTarget.parentElement?.classList.add(
-                  "game-cover-unavailable",
-                );
-              }}
-            />
-          ) : (
-            "PORTADA NO DISPONIBLE"
-          )}
+          <GameCover
+            imageUrl={game.imageUrl}
+            title={game.title}
+            className="game-detail-cover-image"
+          />
         </section>
-
+        
         <section className="game-detail-information">
           <div className="detail-section">
             <h3>FICHA TÉCNICA</h3>
@@ -125,16 +117,14 @@ function GameDetail() {
             <h3>REGISTRO PERSONAL</h3>
             <div className="detail-data">
               <p>
-                <strong>ADQUISICIÓN:</strong>{" "}
-                {game.purchaseDate
-                  ? new Date(game.purchaseDate).toLocaleDateString("es-ES")
-                  : "NO REGISTRADA"}
+                <strong>ADQUISICIÓN:</strong>
+                {formatDate(game.purchaseDate, "NO REGISTRADA")}{" "}
               </p>
               <p>
                 <strong>VALORACIÓN:</strong> {game.score ?? "—"}/10
               </p>
               <p>
-                <strong>ESTADO:</strong>{" "}
+                <strong>ESTADO:</strong>
                 {game.completed ? "COMPLETADO" : "EN CURSO"}
               </p>
             </div>

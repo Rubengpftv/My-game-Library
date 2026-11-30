@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import GameRankingList from "../components/GameRankingList";
+import SimpleRankingList from "../components/SimpleRankingList";
 import type { Game } from "../data/games";
 import { getGamesRequest } from "../services/gameService";
+import formatDate from "../utils/formatDate";
 
 function Ratings() {
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [games, setGames] = useState<Game[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -28,11 +29,9 @@ function Ratings() {
     loadGames();
   }, []);
 
-  const rankingGames = games;
+  const ratedGames = games.filter((game) => game.score !== null);
 
-  const ratedGames = rankingGames.filter((game) => game.score !== null);
-
-  const unratedGames = rankingGames.filter((game) => game.score === null);
+  const unratedGames = games.filter((game) => game.score === null);
 
   const bestRated = [...ratedGames].sort(
     (a, b) => (b.score ?? 0) - (a.score ?? 0),
@@ -42,7 +41,7 @@ function Ratings() {
     (a, b) => (a.score ?? 0) - (b.score ?? 0),
   );
 
-  const gamesWithPurchaseDate = rankingGames.filter(
+  const gamesWithPurchaseDate = games.filter(
     (game) => game.purchaseDate,
   );
 
@@ -63,16 +62,6 @@ function Ratings() {
           ratedGames.length
         ).toFixed(2)
       : "—";
-
-  const formatPrice = (price: number) =>
-    price.toLocaleString("es-ES", {
-      style: "currency",
-      currency: "EUR",
-    });
-
-  const formatDate = (date?: string | null) =>
-    date ? new Date(date).toLocaleDateString("es-ES") : "NO DISPONIBLE";
-
   const getCounts = (values: string[]) => {
     return Object.entries(
       values.reduce<Record<string, number>>((counts, value) => {
@@ -82,131 +71,13 @@ function Ratings() {
     ).sort((a, b) => b[1] - a[1]);
   };
 
-  const platformRanking = getCounts(rankingGames.map((game) => game.platform));
+  const platformRanking = getCounts(games.map((game) => game.platform));
 
-  const genreRanking = getCounts(rankingGames.map((game) => game.genre));
+  const genreRanking = getCounts(games.map((game) => game.genre));
 
   const developerRanking = getCounts(
-    rankingGames.map((game) => game.developer),
+    games.map((game) => game.developer),
   );
-
-  const toggleRanking = (key: string) => {
-    setExpanded((previous) => ({
-      ...previous,
-      [key]: !previous[key],
-    }));
-  };
-
-  function RankingList({
-    title,
-    description,
-    ranking,
-    value,
-    formatValue,
-    id,
-  }: {
-    title: string;
-    description: string;
-    ranking: Game[];
-    value: (game: Game) => string;
-    formatValue?: (game: Game) => string;
-    id: string;
-  }) {
-    const isExpanded = expanded[id];
-    const visibleGames = isExpanded ? ranking : ranking.slice(0, 5);
-
-    return (
-      <section className="rating-ranking">
-        <div className="rating-section-heading">
-          <div>
-            <h3>{title}</h3>
-            <p>{description}</p>
-          </div>
-          <span>{ranking.length} RECORDS</span>
-        </div>
-
-        {visibleGames.length > 0 ? (
-          <ol className="rating-ranking-list">
-            {visibleGames.map((game, index) => (
-              <li key={game._id}>
-                <span className="rating-rank-number">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-
-                <Link to={`/library/${game._id}`} className="rating-game-name">
-                  {game.title}
-                  <small>{game.platform}</small>
-                </Link>
-
-                <strong>{formatValue ? formatValue(game) : value(game)}</strong>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="rating-empty">NO RECORDS FOUND</p>
-        )}
-
-        {ranking.length > 5 && (
-          <button
-            className="rating-expand-button"
-            type="button"
-            onClick={() => toggleRanking(id)}
-          >
-            {isExpanded ? "SHOW LESS" : "SHOW ALL"}
-          </button>
-        )}
-      </section>
-    );
-  }
-
-  function SimpleRanking({
-    title,
-    description,
-    ranking,
-    id,
-  }: {
-    title: string;
-    description: string;
-    ranking: [string, number][];
-    id: string;
-  }) {
-    const isExpanded = expanded[id];
-    const visibleItems = isExpanded ? ranking : ranking.slice(0, 5);
-
-    return (
-      <section className="rating-ranking">
-        <div className="rating-section-heading">
-          <div>
-            <h3>{title}</h3>
-            <p>{description}</p>
-          </div>
-          <span>{ranking.length} RECORDS</span>
-        </div>
-
-        <ol className="rating-ranking-list">
-          {visibleItems.map(([name, count], index) => (
-            <li key={name}>
-              <span className="rating-rank-number">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <span className="rating-game-name">{name}</span>
-              <strong>{count} GAMES</strong>
-            </li>
-          ))}
-        </ol>
-
-        {ranking.length > 5 && (
-          <button
-            className="rating-expand-button"
-            type="button"
-            onClick={() => toggleRanking(id)}
-          >
-            {isExpanded ? "SHOW LESS" : "SHOW ALL"}
-          </button>
-        )}
-      </section>
-    );
-  }
 
   if (isLoading) {
     return <p>Cargando valoraciones...</p>;
@@ -229,7 +100,7 @@ function Ratings() {
       <section className="ratings-overview">
         <article className="rating-overview-card">
           <span>TOTAL RECORDS</span>
-          <strong>{rankingGames.length}</strong>
+          <strong>{games.length}</strong>
           <small>JUEGOS REGISTRADOS</small>
         </article>
 
@@ -258,27 +129,21 @@ function Ratings() {
       </div>
 
       <div className="ratings-grid">
-        <RankingList
-          id="best"
+        <GameRankingList
           title="BEST RATED"
           description="JUEGOS CON MAYOR PUNTUACIÓN"
           ranking={bestRated}
-          value={(game) => String(game.score ?? "—")}
-          formatValue={(game) => `${game.score} / 10`}
+          value={(game) => `${game.score} / 10`}
         />
-
-        <RankingList
-          id="worst"
+        <GameRankingList
           title="LOWEST RATED"
           description="JUEGOS CON MENOR PUNTUACIÓN"
           ranking={worstRated}
-          value={(game) => String(game.score ?? "—")}
-          formatValue={(game) => `${game.score} / 10`}
-        />
+          value={(game) => `${game.score} / 10`}
+        />{" "}
       </div>
 
-      <RankingList
-        id="unrated"
+      <GameRankingList
         title="PENDING EVALUATION"
         description="JUEGOS TODAVÍA SIN VALORACIÓN"
         ranking={unratedGames}
@@ -291,21 +156,18 @@ function Ratings() {
       </div>
 
       <div className="ratings-grid">
-        <RankingList
-          id="oldest"
+        <GameRankingList
           title="OLDEST ACQUISITIONS"
           description="JUEGOS QUE LLEVAN MÁS TIEMPO EN LA BIBLIOTECA"
           ranking={oldestGames}
           value={(game) => formatDate(game.purchaseDate)}
         />
-
-        <RankingList
-          id="newest"
+        <GameRankingList
           title="LATEST ACQUISITIONS"
           description="JUEGOS ADQUIRIDOS MÁS RECIENTEMENTE"
           ranking={newestGames}
           value={(game) => formatDate(game.purchaseDate)}
-        />
+        />{" "}
       </div>
 
       <div className="ratings-category-heading">
@@ -314,26 +176,21 @@ function Ratings() {
       </div>
 
       <div className="ratings-grid">
-        <SimpleRanking
-          id="platforms"
+        <SimpleRankingList
           title="PLATFORM RECORDS"
           description="JUEGOS POR PLATAFORMA"
           ranking={platformRanking}
         />
-
-        <SimpleRanking
-          id="genres"
+        <SimpleRankingList
           title="GENRE RECORDS"
           description="GÉNEROS MÁS FRECUENTES"
           ranking={genreRanking}
         />
-
-        <SimpleRanking
-          id="developers"
+        <SimpleRankingList
           title="DEVELOPER RECORDS"
           description="DESARROLLADORAS MÁS REPRESENTADAS"
           ranking={developerRanking}
-        />
+        />{" "}
       </div>
 
       <footer className="ratings-footer">
